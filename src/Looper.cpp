@@ -23,6 +23,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <ctime>
 #include <fstream>
 #include <iterator>
@@ -1702,8 +1703,23 @@ struct LooperWidget : ModuleWidget {
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Loops saved to: " + akaudio::collapseHome(m->sessionBase)));
 		menu->addChild(createMenuItem("Choose folder\xe2\x80\xa6", "", [m]() {
+			// Cardinal has no native folder picker (its osdialog is a stub -- see
+			// include/osdialog-stub); route through its async file browser instead,
+			// same adaptation voxglitch's *LoadFolder.hpp menu items use: pick any
+			// file inside the target folder, then take its directory.
+#ifdef USING_CARDINAL_NOT_RACK
+			async_dialog_filebrowser(false, NULL, m->sessionBase.c_str(), "Choose folder", [m](char* path) {
+				if (path) {
+					if (char* rpath = strrchr(path, CARDINAL_OS_SEP))
+						*rpath = '\0';
+					m->sessionBase = path;
+					std::free(path);
+				}
+			});
+#else
 			char* path = osdialog_file(OSDIALOG_OPEN_DIR, m->sessionBase.c_str(), NULL, NULL);
 			if (path) { m->sessionBase = path; std::free(path); }
+#endif
 		}));
 		menu->addChild(createMenuItem("Reset to ~/Music/jams", "", [m]() {
 			m->sessionBase = akaudio::defaultJamsDir();
